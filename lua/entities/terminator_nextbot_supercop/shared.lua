@@ -572,7 +572,7 @@ function ENT:DoCustomTasks( defaultTasks )
                 local wep = self:GetActiveLuaWeapon() or self:GetActiveWeapon()
                 -- edge case
                 if not IsValid( wep ) then
-                    self:shootAt( self.LastEnemyShootPos, true )
+                    self:shootAtEnemy( self.LastEnemyShootPos, true )
                     return
 
                 end
@@ -670,7 +670,7 @@ function ENT:DoCustomTasks( defaultTasks )
                     local enemyIsSpawnProtected = enemySpawnProtEnds > CurTime()
 
                     if doingBeatinStick then
-                        self:shootAt( toAimAt, true )
+                        self:shootAtEnemy( toAimAt, true )
                         -- beating stick gets a shorter cooldown after bot spawned, and ignores per-player spawnprotection
                         if ( self.DistToEnemy < wep.Range * 1.25 ) and self.SupercopJustspawnedBlockBeatstick < CurTime() and readyToShoot then
                             self:WeaponPrimaryAttack()
@@ -683,11 +683,11 @@ function ENT:DoCustomTasks( defaultTasks )
 
                         -- attack barrel next to ply!
                         if IsValid( shootableVolatile ) and not protected then
-                            self:shootAt( self:getBestPos( shootableVolatile ), false, 4 )
+                            self:shootAtEnemy( self:getBestPos( shootableVolatile ), false, 4 )
 
                         -- attack ply!
                         else
-                            self:shootAt( toAimAt, protected, 4 )
+                            self:shootAtEnemy( toAimAt, protected, 4 )
 
                         end
                     end
@@ -705,7 +705,7 @@ function ENT:DoCustomTasks( defaultTasks )
 
                 else
                     -- look at enemy, block shooting
-                    self:shootAt( toAimAt, true )
+                    self:shootAtEnemy( toAimAt, true )
 
                 end
             end,
@@ -830,7 +830,7 @@ function ENT:DoCustomTasks( defaultTasks )
 
                 data.endToEnemyBlockedCount = 0
 
-                self:GetPath():Invalidate()
+                self:InvalidatePath( "starting maintainlos" )
 
             end,
             BehaveUpdateMotion = function( self, data )
@@ -1059,10 +1059,14 @@ function ENT:DoCustomTasks( defaultTasks )
                     end
                 -- we can see enemy and our path is valid, nuke our path and just open fire
                 elseif goodEnemy and seeAndCanShoot and self:primaryPathIsValid() and ( ( math.random( 1, 100 ) < 10 ) or walkingOverAndEndCantSee ) then
-                    self:GetPath():Invalidate()
+                    self:InvalidatePath( "can see and shoot, open fire" )
                     data.nextPath = CurTime() + 1
 
                 else
+                    if goodEnemy and seeAndCanShoot then
+                        self:RunTask( "NotReallyStuck" )
+
+                    end
                     if data.nextTauntLine < CurTime() then
                         if seeAndCanShoot then
                             self:Term_SpeakSentence( approachingEnemyVisible, aliveEnem )
