@@ -683,7 +683,7 @@ function ENT:DoCustomTasks( defaultTasks )
 
                         -- attack barrel next to ply!
                         if IsValid( shootableVolatile ) and not protected then
-                            self:shootAtEnemy( self:getBestPos( shootableVolatile ), false, 4 )
+                            self:shootAt( self:getBestPos( shootableVolatile ), false, 4 )
 
                         -- attack ply!
                         else
