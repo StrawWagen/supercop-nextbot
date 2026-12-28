@@ -558,536 +558,535 @@ ENT.MyClassTask = {
     end,
 }
 
-function ENT:DoCustomTasks( defaultTasks )
-    self.TaskList = {
-        ["awareness_handler"] = defaultTasks["awareness_handler"],
-        ["reallystuck_handler"] = defaultTasks["reallystuck_handler"],
-        ["movement_wait"] = defaultTasks["movement_wait"],
-        ["enemy_handler"] = defaultTasks["enemy_handler"],
-        ["shooting_handler"] = {
-            StartsOnInitialize = true,
-            StopsWhenPlayerControlled = true,
-            BehaveUpdatePriority = function(self,data,interval)
-                local enemy = self:GetEnemy()
-                local wep = self:GetActiveLuaWeapon() or self:GetActiveWeapon()
-                -- edge case
-                if not IsValid( wep ) then
-                    self:shootAtEnemy( self.LastEnemyShootPos, true )
-                    return
+ENT.MyTasksReplaceBase = true
+ENT.MyTasks = {
+    ["awareness_handler"] = true,
+    ["reallystuck_handler"] = true,
+    ["movement_wait"] = true,
+    ["enemy_handler"] = true,
+    ["shooting_handler"] = {
+        StartsOnInitialize = true,
+        StopsWhenPlayerControlled = true,
+        BehaveUpdatePriority = function(self,data,interval)
+            local enemy = self:GetEnemy()
+            local wep = self:GetActiveLuaWeapon() or self:GetActiveWeapon()
+            -- edge case
+            if not IsValid( wep ) then
+                self:shootAtEnemy( self.LastEnemyShootPos, true )
+                return
 
-                end
+            end
 
-                local moving = self:primaryPathIsValid()
-                local doingBeatinStick = wep:GetClass() == beatinStickClass
-                local equipRevolverDist = self.SupercopEquipRevolverDist
-                if self:IsReallyAngry() then
-                    equipRevolverDist = equipRevolverDist * 2.5
+            local moving = self:primaryPathIsValid()
+            local doingBeatinStick = wep:GetClass() == beatinStickClass
+            local equipRevolverDist = self.SupercopEquipRevolverDist
+            if self:IsReallyAngry() then
+                equipRevolverDist = equipRevolverDist * 2.5
 
-                elseif self:IsAngry() then
-                    equipRevolverDist = equipRevolverDist * 1.5
+            elseif self:IsAngry() then
+                equipRevolverDist = equipRevolverDist * 1.5
 
-                end
-                local closeOrNotMoving = self.DistToEnemy < equipRevolverDist or not moving
-                local blockShootingTimeGood = self.SupercopBlockShooting < CurTime()
-                -- give fists logic time to work, see isfists in terminator weapons override file
-                local nextWeaponPickup = self.terminator_NextWeaponPickup or 0
+            end
+            local closeOrNotMoving = self.DistToEnemy < equipRevolverDist or not moving
+            local blockShootingTimeGood = self.SupercopBlockShooting < CurTime()
+            -- give fists logic time to work, see isfists in terminator weapons override file
+            local nextWeaponPickup = self.terminator_NextWeaponPickup or 0
 
-                if self.DistToEnemy < self.SupercopBeatingStickDist and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy then
-                    -- bring out stunstick
-                    if not doingBeatinStick and blockShootingTimeGood and nextWeaponPickup < CurTime() then
-                        self.PreventShooting = nil
-                        self.IsHolstered = nil
-                        self:Give( beatinStickClass )
-                        self.AimSpeed = self.DefaultAimSpeed * self.MeleeAimSpeedMul
-                        self.SupercopBlockShooting = CurTime() + 0.2
-                        self:Term_SpeakSentence( stunstickEquip, stunstickCondition )
-                        self.SupercopBlockOlReliable = CurTime() + math.Rand( 2, 3 )
-
-                    end
-                elseif doingBeatinStick then
-                    -- put away stunstick
-                    if blockShootingTimeGood and nextWeaponPickup < CurTime() and self.SupercopBlockOlReliable < CurTime() then
-                        self:Give( olReliableClass )
-                        -- fix aimspeed
-                        self.AimSpeed = self.DefaultAimSpeed
-                        self.SupercopBlockShooting = CurTime() + 0.4
-
-                    end
-                -- bring out gun
-                elseif self.IsHolstered and closeOrNotMoving and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy then
-                    self.IsHolstered = nil
-                    self:Term_SpeakSentence( weaponWarn, revolverCondition )
-
-                    self.SupercopBlockShooting = math.max( self.SupercopBlockShooting, CurTime() + 0.75 )
+            if self.DistToEnemy < self.SupercopBeatingStickDist and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy then
+                -- bring out stunstick
+                if not doingBeatinStick and blockShootingTimeGood and nextWeaponPickup < CurTime() then
                     self.PreventShooting = nil
+                    self.IsHolstered = nil
+                    self:Give( beatinStickClass )
+                    self.AimSpeed = self.DefaultAimSpeed * self.MeleeAimSpeedMul
+                    self.SupercopBlockShooting = CurTime() + 0.2
+                    self:Term_SpeakSentence( stunstickEquip, stunstickCondition )
+                    self.SupercopBlockOlReliable = CurTime() + math.Rand( 2, 3 )
 
-                    -- make sure supercop's aimspeed is fixed!
+                end
+            elseif doingBeatinStick then
+                -- put away stunstick
+                if blockShootingTimeGood and nextWeaponPickup < CurTime() and self.SupercopBlockOlReliable < CurTime() then
+                    self:Give( olReliableClass )
+                    -- fix aimspeed
                     self.AimSpeed = self.DefaultAimSpeed
-
-                    -- as ply tests bot, increase the dist that we pull out the gun at.
-                    local increased = self.SupercopEquipRevolverDist + self.EquipDistRampup
-                    increased = math.Clamp( increased, 0, self.SupercopMaxUnequipRevolverDist + -250 )
-                    self.SupercopEquipRevolverDist = increased
-
-                -- put away gun
-                elseif self.DistToEnemy > ( self.SupercopEquipRevolverDist + 250 ) and moving and blockShootingTimeGood and not self:IsReallyAngry() then
-                    self.IsHolstered = true
-                    self.PreventShooting = true
+                    self.SupercopBlockShooting = CurTime() + 0.4
 
                 end
+            -- bring out gun
+            elseif self.IsHolstered and closeOrNotMoving and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy then
+                self.IsHolstered = nil
+                self:Term_SpeakSentence( weaponWarn, revolverCondition )
 
-                local lostEnemyForASec = ( self.LastEnemySpotTime + 1 ) < CurTime()
-                local needToReload = ( wep:Clip1() < wep:GetMaxClip1() / 2 ) or ( wep:Clip1() < wep:GetMaxClip1() and self.IsHolstered )
+                self.SupercopBlockShooting = math.max( self.SupercopBlockShooting, CurTime() + 0.75 )
+                self.PreventShooting = nil
 
-                if self.IsHolstered ~= self.OldIsHolstered then
-                    -- gun was reloaded and i dont need to shoot right now
-                    if self.IsHolstered and wep:Clip1() == wep:GetMaxClip1() then
-                        wep:SetWeaponHoldType( "passive" )
+                -- make sure supercop's aimspeed is fixed!
+                self.AimSpeed = self.DefaultAimSpeed
 
-                    -- i need to shoot!
-                    elseif self.IsHolstered ~= true then
-                        wep:SetWeaponHoldType( "revolver" )
+                -- as ply tests bot, increase the dist that we pull out the gun at.
+                local increased = self.SupercopEquipRevolverDist + self.EquipDistRampup
+                increased = math.Clamp( increased, 0, self.SupercopMaxUnequipRevolverDist + -250 )
+                self.SupercopEquipRevolverDist = increased
 
-                    end
-                    self.OldIsHolstered = self.IsHolstered
+            -- put away gun
+            elseif self.DistToEnemy > ( self.SupercopEquipRevolverDist + 250 ) and moving and blockShootingTimeGood and not self:IsReallyAngry() then
+                self.IsHolstered = true
+                self.PreventShooting = true
+
+            end
+
+            local lostEnemyForASec = ( self.LastEnemySpotTime + 1 ) < CurTime()
+            local needToReload = ( wep:Clip1() < wep:GetMaxClip1() / 2 ) or ( wep:Clip1() < wep:GetMaxClip1() and self.IsHolstered )
+
+            if self.IsHolstered ~= self.OldIsHolstered then
+                -- gun was reloaded and i dont need to shoot right now
+                if self.IsHolstered and wep:Clip1() == wep:GetMaxClip1() then
+                    wep:SetWeaponHoldType( "passive" )
+
+                -- i need to shoot!
+                elseif self.IsHolstered ~= true then
+                    wep:SetWeaponHoldType( "revolver" )
 
                 end
-                local readyToShoot = self.SupercopBlockShooting < CurTime()
-                local tooLongSinceSeen = math.abs( self.LastEnemySpotTime - CurTime() ) > 4
-                local canSeeThem = self.IsSeeEnemy
-                local blockShooting = not blockShootingTimeGood or self.IsHolstered or self.PreventShooting or not readyToShoot or tooLongSinceSeen
-                -- by default, aim at the last spot we saw enemy
-                local toAimAt = self.LastEnemyShootPos
-                -- otherwise, if we see enemy, aim right at them
-                -- basically don't always aim at entshootpos  
-                if canSeeThem then
-                    toAimAt = self:EntShootPos( enemy )
+                self.OldIsHolstered = self.IsHolstered
 
-                end
+            end
+            local readyToShoot = self.SupercopBlockShooting < CurTime()
+            local tooLongSinceSeen = math.abs( self.LastEnemySpotTime - CurTime() ) > 4
+            local canSeeThem = self.IsSeeEnemy
+            local blockShooting = not blockShootingTimeGood or self.IsHolstered or self.PreventShooting or not readyToShoot or tooLongSinceSeen
+            -- by default, aim at the last spot we saw enemy
+            local toAimAt = self.LastEnemyShootPos
+            -- otherwise, if we see enemy, aim right at them
+            -- basically don't always aim at entshootpos  
+            if canSeeThem then
+                toAimAt = self:EntShootPos( enemy )
 
-                if IsValid( enemy ) and not blockShooting and canSeeThem then
-                    local enemySpawnProtEnds = enemy.Supercop_SpawnProtection or 0
-                    local enemyIsSpawnProtected = enemySpawnProtEnds > CurTime()
+            end
 
-                    if doingBeatinStick then
-                        self:shootAtEnemy( toAimAt, true )
-                        -- beating stick gets a shorter cooldown after bot spawned, and ignores per-player spawnprotection
-                        if ( self.DistToEnemy < wep.Range * 1.25 ) and self.SupercopJustspawnedBlockBeatstick < CurTime() and readyToShoot then
-                            self:WeaponPrimaryAttack()
+            if IsValid( enemy ) and not blockShooting and canSeeThem then
+                local enemySpawnProtEnds = enemy.Supercop_SpawnProtection or 0
+                local enemyIsSpawnProtected = enemySpawnProtEnds > CurTime()
 
-                        end
-                    else
-                        -- dont shoot if bot just spawned, or enemy just spawned
-                        local protected = ( self.SupercopJustspawnedBlockShooting > CurTime() ) or enemyIsSpawnProtected or not self.IsSeeEnemy
-                        local shootableVolatile = self:getShootableVolatile( enemy )
-
-                        -- attack barrel next to ply!
-                        if IsValid( shootableVolatile ) and not protected then
-                            self:shootAt( self:getBestPos( shootableVolatile ), false, 4 )
-
-                        -- attack ply!
-                        else
-                            self:shootAtEnemy( toAimAt, protected, 4 )
-
-                        end
-                    end
-                elseif wep:Clip1() <= 0 and wep:GetMaxClip1() > 0 and lostEnemyForASec then
-                    self:WeaponReload()
-                    self.OldIsHolstered = nil
-
-                elseif wep:GetMaxClip1() > 0 and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy and needToReload then
-                    self:WeaponReload()
-                    self.OldIsHolstered = nil
-
-                elseif not IsValid( enemy ) then
-                    local forcedToLook = self:Term_LookAround( self:GetTable() )
-                    if forcedToLook then return end
-
-                else
-                    -- look at enemy, block shooting
+                if doingBeatinStick then
                     self:shootAtEnemy( toAimAt, true )
+                    -- beating stick gets a shorter cooldown after bot spawned, and ignores per-player spawnprotection
+                    if ( self.DistToEnemy < wep.Range * 1.25 ) and self.SupercopJustspawnedBlockBeatstick < CurTime() and readyToShoot then
+                        self:WeaponPrimaryAttack()
 
-                end
-            end,
-            StartControlByPlayer = function( self, data, ply )
-                self:TaskFail( "shooting_handler" )
+                    end
+                else
+                    -- dont shoot if bot just spawned, or enemy just spawned
+                    local protected = ( self.SupercopJustspawnedBlockShooting > CurTime() ) or enemyIsSpawnProtected or not self.IsSeeEnemy
+                    local shootableVolatile = self:getShootableVolatile( enemy )
 
-            end,
-        },
-        ["movement_handler"] = {
-            StartsOnInitialize = true,
-            OnStart = function( self, data )
-                data.wait = CurTime() + 0.5
+                    -- attack barrel next to ply!
+                    if IsValid( shootableVolatile ) and not protected then
+                        self:shootAt( self:getBestPos( shootableVolatile ), false, 4 )
 
-            end,
-            BehaveUpdateMotion = function( self, data )
-                if data.wait > CurTime() then return end
-                self:TaskComplete( "movement_handler" )
-                self:StartTask2( "movement_followenemy", nil, "getem!" )
-
-            end,
-        },
-        -- follow enemy
-        -- if not enemy, bail to maintainlos
-        -- if failed path to enemy, bail too
-        ["movement_followenemy"] = {
-            OnStart = function( self, data )
-                data.nextTauntLine = CurTime() + 8
-
-                self:InvalidatePath( "started followenemy" )
-
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local enemy = self:GetEnemy()
-                local validEnemy = IsValid( enemy ) and enemy:Health() > 0
-                local enemyPos = self:GetLastEnemyPosition( enemy ) or self.EnemyLastPos or nil
-
-                local noPath = enemyPos and not self:primaryPathIsValid()
-                local currentPathIsStale = enemyPos and self:primaryPathIsValid() and self:CanDoNewPath( enemyPos ) and not self.terminator_HandlingLadder
-
-                local newPath = noPath or currentPathIsStale
-                newPath = self:nextNewPathIsGood() and not data.Unreachable and newPath
-
-                if newPath then
-                    local result = terminator_Extras.getNearestPosOnNav( enemyPos )
-
-                    local reachable = self:areaIsReachable( result.area )
-                    if not reachable then data.Unreachable = true return end
-
-                    local aboveUsJustShoot = ( math.abs( result.pos.z - enemyPos.z ) / 2 ) > self:GetPos():Distance( result.pos ) -- flying enemy
-                    if aboveUsJustShoot then data.Unreachable = true return end
-
-                    local posOnNav = result.pos
-                    self:SetupPathShell( posOnNav )
-
-                    if not self:primaryPathIsValid() then data.Unreachable = true return end
-
-                end
-
-                self:ControlPath2( not self.IsSeeEnemy )
-
-                local pathLeng = 0
-                local pathIsCurrent
-                if self:primaryPathIsValid() then
-                    pathLeng = self:GetPath():GetLength()
-                    if enemyPos then
-                        pathIsCurrent = self:GetPath():GetEnd():DistToSqr( enemyPos ) < 200^2
+                    -- attack ply!
+                    else
+                        self:shootAtEnemy( toAimAt, protected, 4 )
 
                     end
                 end
+            elseif wep:Clip1() <= 0 and wep:GetMaxClip1() > 0 and lostEnemyForASec then
+                self:WeaponReload()
+                self.OldIsHolstered = nil
 
-                local circuitiousPath = self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy and ( pathLeng > ( self.DistToEnemy * 8 ) ) and ( pathLeng > 3000 ) and pathIsCurrent
+            elseif wep:GetMaxClip1() > 0 and self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy and needToReload then
+                self:WeaponReload()
+                self.OldIsHolstered = nil
 
-                -- not worth pathing to new enemy
-                if validEnemy then
-                    if data.Unreachable or circuitiousPath or ( enemy.InVehicle and enemy:InVehicle() ) then
-                        --print( data.Unreachable, failedPath, circuitiousPath, pathLeng, ( enemy.InVehicle and enemy:InVehicle() ) )
-                        self:TaskComplete( "movement_followenemy" )
-                        self:StartTask2( "movement_maintainlos", { Unreachable = true }, "they're unreachable!" )
-                        if validEnemy then
-                            self:Term_SpeakSentence( playerUnreachBegin, aliveEnem )
+            elseif not IsValid( enemy ) then
+                local forcedToLook = self:Term_LookAround( self:GetTable() )
+                if forcedToLook then return end
 
-                        end
-                    end
-                    if data.nextTauntLine < CurTime() then
-                        if self.IsSeeEnemy then
-                            self:Term_SpeakSentence( approachingEnemyVisible, aliveEnem )
-                            data.nextTauntLine = CurTime() + math.Rand( 7, 13 )
+            else
+                -- look at enemy, block shooting
+                self:shootAtEnemy( toAimAt, true )
 
-                        else
-                            self:Term_SpeakSentence( approachingEnemyObscured, aliveEnem )
-                            data.nextTauntLine = CurTime() + math.Rand( 13, 20 )
+            end
+        end,
+        StartControlByPlayer = function( self, data, ply )
+            self:TaskFail( "shooting_handler" )
 
-                        end
-                    end
-                -- reached end of path
-                elseif not self:primaryPathIsValid() then
+        end,
+    },
+    ["movement_handler"] = {
+        StartsOnInitialize = true,
+        OnStart = function( self, data )
+            data.wait = CurTime() + 0.5
+
+        end,
+        BehaveUpdateMotion = function( self, data )
+            if data.wait > CurTime() then return end
+            self:TaskComplete( "movement_handler" )
+            self:StartTask2( "movement_followenemy", nil, "getem!" )
+
+        end,
+    },
+    -- follow enemy
+    -- if not enemy, bail to maintainlos
+    -- if failed path to enemy, bail too
+    ["movement_followenemy"] = {
+        OnStart = function( self, data )
+            data.nextTauntLine = CurTime() + 8
+
+            self:InvalidatePath( "started followenemy" )
+
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local enemy = self:GetEnemy()
+            local validEnemy = IsValid( enemy ) and enemy:Health() > 0
+            local enemyPos = self:GetLastEnemyPosition( enemy ) or self.EnemyLastPos or nil
+
+            local noPath = enemyPos and not self:primaryPathIsValid()
+            local currentPathIsStale = enemyPos and self:primaryPathIsValid() and self:CanDoNewPath( enemyPos ) and not self.terminator_HandlingLadder
+
+            local newPath = noPath or currentPathIsStale
+            newPath = self:nextNewPathIsGood() and not data.Unreachable and newPath
+
+            if newPath then
+                local result = terminator_Extras.getNearestPosOnNav( enemyPos )
+
+                local reachable = self:areaIsReachable( result.area )
+                if not reachable then data.Unreachable = true return end
+
+                local aboveUsJustShoot = ( math.abs( result.pos.z - enemyPos.z ) / 2 ) > self:GetPos():Distance( result.pos ) -- flying enemy
+                if aboveUsJustShoot then data.Unreachable = true return end
+
+                local posOnNav = result.pos
+                self:SetupPathShell( posOnNav )
+
+                if not self:primaryPathIsValid() then data.Unreachable = true return end
+
+            end
+
+            self:ControlPath2( not self.IsSeeEnemy )
+
+            local pathLeng = 0
+            local pathIsCurrent
+            if self:primaryPathIsValid() then
+                pathLeng = self:GetPath():GetLength()
+                if enemyPos then
+                    pathIsCurrent = self:GetPath():GetEnd():DistToSqr( enemyPos ) < 200^2
+
+                end
+            end
+
+            local circuitiousPath = self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy and ( pathLeng > ( self.DistToEnemy * 8 ) ) and ( pathLeng > 3000 ) and pathIsCurrent
+
+            -- not worth pathing to new enemy
+            if validEnemy then
+                if data.Unreachable or circuitiousPath or ( enemy.InVehicle and enemy:InVehicle() ) then
+                    --print( data.Unreachable, failedPath, circuitiousPath, pathLeng, ( enemy.InVehicle and enemy:InVehicle() ) )
                     self:TaskComplete( "movement_followenemy" )
-                    self:StartTask2( "movement_maintainlos", nil, "no enemy!" )
-                end
-            end,
-            StartControlByPlayer = function()
-            end,
-            ShouldRun = function( self, data )
-                return self.ShouldJog or supercopJog:GetBool()
-            end,
-            ShouldWalk = function( self, data )
-                return not ( self.ShouldJog or supercopJog:GetBool() )
-            end,
-        },
-        ["movement_maintainlos"] = {
-            OnStart = function( self, data )
-                local enemy = self:GetEnemy()
-                data.nextPath = 0
-                data.tryAndApproach = {}
-                if data.Unreachable and IsValid( enemy ) then
-                    data.tryAndApproach[enemy:GetCreationID()] = CurTime() + 5
+                    self:StartTask2( "movement_maintainlos", { Unreachable = true }, "they're unreachable!" )
+                    if validEnemy then
+                        self:Term_SpeakSentence( playerUnreachBegin, aliveEnem )
 
+                    end
                 end
-                data.nextTauntLine = CurTime() + 8
-                local distToShootpos = self:GetPos():Distance( self:GetShootPos() )
-                data.offsetToShootPos = Vector( 0, 0, distToShootpos )
+                if data.nextTauntLine < CurTime() then
+                    if self.IsSeeEnemy then
+                        self:Term_SpeakSentence( approachingEnemyVisible, aliveEnem )
+                        data.nextTauntLine = CurTime() + math.Rand( 7, 13 )
 
+                    else
+                        self:Term_SpeakSentence( approachingEnemyObscured, aliveEnem )
+                        data.nextTauntLine = CurTime() + math.Rand( 13, 20 )
+
+                    end
+                end
+            -- reached end of path
+            elseif not self:primaryPathIsValid() then
+                self:TaskComplete( "movement_followenemy" )
+                self:StartTask2( "movement_maintainlos", nil, "no enemy!" )
+            end
+        end,
+        StartControlByPlayer = function()
+        end,
+        ShouldRun = function( self, data )
+            return self.ShouldJog or supercopJog:GetBool()
+        end,
+        ShouldWalk = function( self, data )
+            return not ( self.ShouldJog or supercopJog:GetBool() )
+        end,
+    },
+    ["movement_maintainlos"] = {
+        OnStart = function( self, data )
+            local enemy = self:GetEnemy()
+            data.nextPath = 0
+            data.tryAndApproach = {}
+            if data.Unreachable and IsValid( enemy ) then
+                data.tryAndApproach[enemy:GetCreationID()] = CurTime() + 5
+
+            end
+            data.nextTauntLine = CurTime() + 8
+            local distToShootpos = self:GetPos():Distance( self:GetShootPos() )
+            data.offsetToShootPos = Vector( 0, 0, distToShootpos )
+
+            data.endToEnemyBlockedCount = 0
+
+            self:InvalidatePath( "starting maintainlos" )
+
+        end,
+        BehaveUpdateMotion = function( self, data )
+            local enemy = self:GetEnemy()
+            local goodEnemy = IsValid( enemy ) and enemy:Health() >= 0
+            local seeAndCanShoot = self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy
+            local canTryToApproach = false
+
+            if not data.wander and not goodEnemy then
+                data.wander = true
+
+            elseif data.wander and goodEnemy then
+                data.wander = nil
+
+            end
+
+            if goodEnemy then
+                local time = data.tryAndApproach[enemy:GetCreationID()]
+                canTryToApproach = ( not time or time < CurTime() ) or data.wander
+
+            end
+
+            local endCanSeeEnemy
+
+            if self:primaryPathIsValid() and IsValid( enemy ) then
+                endCanSeeEnemy = self:ClearOrBreakable( self:GetPath():GetEnd() + data.offsetToShootPos, self:EntShootPos( enemy ) )
+                data.endToEnemyBlockedCount = data.endToEnemyBlockedCount + 1
+
+            end
+            if not endCanSeeEnemy then
                 data.endToEnemyBlockedCount = 0
 
-                self:InvalidatePath( "starting maintainlos" )
+            end
 
-            end,
-            BehaveUpdateMotion = function( self, data )
-                local enemy = self:GetEnemy()
-                local goodEnemy = IsValid( enemy ) and enemy:Health() >= 0
-                local seeAndCanShoot = self.IsSeeEnemy and self.NothingOrBreakableBetweenEnemy
-                local canTryToApproach = false
+            local standingStillAndCantSee = not self:primaryPathIsValid() and not seeAndCanShoot
+            local walkingOverAndEndCantSee = not data.wander and self:primaryPathIsValid() and data.endToEnemyBlockedCount > 15 and not self.terminator_HandlingLadder
 
-                if not data.wander and not goodEnemy then
-                    data.wander = true
-
-                elseif data.wander and goodEnemy then
-                    data.wander = nil
+            local newPath = standingStillAndCantSee or walkingOverAndEndCantSee
+            if newPath and data.nextPath < CurTime() then
+                local enemysShootPos = nil
+                local enemsCrouchShootPos = nil
+                if not data.wander then
+                    enemysShootPos = self:EntShootPos( enemy )
+                    enemsCrouchShootPos = enemysShootPos + ( -data.offsetToShootPos / 2 )
 
                 end
 
-                if goodEnemy then
-                    local time = data.tryAndApproach[enemy:GetCreationID()]
-                    canTryToApproach = ( not time or time < CurTime() ) or data.wander
+                local scoreData = {}
+                scoreData.blockRadiusEnd = not data.wander
+
+                scoreData.self = self
+                scoreData.myShootPos = self:GetShootPos()
+                scoreData.enemysShootPos = enemysShootPos
+                scoreData.enemysCrouchShootPos = enemsCrouchShootPos
+                scoreData.areaCenterOffset = data.offsetToShootPos
+                scoreData.wander = data.wander
+                scoreData.startingShootPosZ = scoreData.myShootPos.z
+                scoreData.goingFurtherAwayCutoff = self.DistToEnemy^2
+
+                local maxDist = 2000
+
+                if IsValid( enemy ) then
+                    maxDist = self.DistToEnemy + 2000
+                    maxDist = math.Clamp( maxDist, 2000, 8000 )
 
                 end
 
-                local endCanSeeEnemy
+                -- find areas that have a line of sight to my enemy
+                local scoreFunction = function( scoreData, area1, area2 )
+                    if not scoreData.self:areaIsReachable( area2 ) then return 0 end
 
-                if self:primaryPathIsValid() and IsValid( enemy ) then
-                    endCanSeeEnemy = self:ClearOrBreakable( self:GetPath():GetEnd() + data.offsetToShootPos, self:EntShootPos( enemy ) )
-                    data.endToEnemyBlockedCount = data.endToEnemyBlockedCount + 1
+                    local area2Center = area2:GetCenter()
 
-                end
-                if not endCanSeeEnemy then
-                    data.endToEnemyBlockedCount = 0
-
-                end
-
-                local standingStillAndCantSee = not self:primaryPathIsValid() and not seeAndCanShoot
-                local walkingOverAndEndCantSee = not data.wander and self:primaryPathIsValid() and data.endToEnemyBlockedCount > 15 and not self.terminator_HandlingLadder
-
-                local newPath = standingStillAndCantSee or walkingOverAndEndCantSee
-                if newPath and data.nextPath < CurTime() then
-                    local enemysShootPos = nil
-                    local enemsCrouchShootPos = nil
-                    if not data.wander then
-                        enemysShootPos = self:EntShootPos( enemy )
-                        enemsCrouchShootPos = enemysShootPos + ( -data.offsetToShootPos / 2 )
+                    local enemsShoot = scoreData.enemysShootPos
+                    local score = 1
+                    if enemsShoot then
+                        score = math.Round( ( maxDist - area2Center:Distance( enemsShoot ) ) / maxDist, 3 )
 
                     end
 
-                    local scoreData = {}
-                    scoreData.blockRadiusEnd = not data.wander
+                    local heightChange = area1:ComputeGroundHeightChange( area2 )
+                    local wander = scoreData.wander
 
-                    scoreData.self = self
-                    scoreData.myShootPos = self:GetShootPos()
-                    scoreData.enemysShootPos = enemysShootPos
-                    scoreData.enemysCrouchShootPos = enemsCrouchShootPos
-                    scoreData.areaCenterOffset = data.offsetToShootPos
-                    scoreData.wander = data.wander
-                    scoreData.startingShootPosZ = scoreData.myShootPos.z
-                    scoreData.goingFurtherAwayCutoff = self.DistToEnemy^2
+                    if heightChange > scoreData.self.JumpHeight then
+                        score = score * 0.5
+                        --debugoverlay.Cross( area2Center, 10, 10, color_white, true )
 
-                    local maxDist = 2000
-
-                    if IsValid( enemy ) then
-                        maxDist = self.DistToEnemy + 2000
-                        maxDist = math.Clamp( maxDist, 2000, 8000 )
+                    elseif wander and ( heightChange < -( scoreData.self.JumpHeight / 2 ) ) then
+                        score = score * 0.5
 
                     end
 
-                    -- find areas that have a line of sight to my enemy
-                    local scoreFunction = function( scoreData, area1, area2 )
-                        if not scoreData.self:areaIsReachable( area2 ) then return 0 end
+                    if area2:IsUnderwater() then
+                        if wander then
+                            score = score * 0.05
 
-                        local area2Center = area2:GetCenter()
-
-                        local enemsShoot = scoreData.enemysShootPos
-                        local score = 1
-                        if enemsShoot then
-                            score = math.Round( ( maxDist - area2Center:Distance( enemsShoot ) ) / maxDist, 3 )
-
-                        end
-
-                        local heightChange = area1:ComputeGroundHeightChange( area2 )
-                        local wander = scoreData.wander
-
-                        if heightChange > scoreData.self.JumpHeight then
-                            score = score * 0.5
-                            --debugoverlay.Cross( area2Center, 10, 10, color_white, true )
-
-                        elseif wander and ( heightChange < -( scoreData.self.JumpHeight / 2 ) ) then
-                            score = score * 0.5
-
-                        end
-
-                        if area2:IsUnderwater() then
-                            if wander then
-                                score = score * 0.05
-
-                            else
-                                score = score * 0.6
-
-                            end
-                        end
-
-                        local firstWasGood
-
-                        if score >= 0.8 and not wander then
-                            local firstClearOrBreakable, _, firstJustClear = self:ClearOrBreakable( area2Center + scoreData.areaCenterOffset, enemsShoot )
-
-                            if firstJustClear then
-                                firstWasGood = true
-                                score = 1000
-
-                            elseif firstClearOrBreakable then
-                                score = maxDist - area2Center:Distance( enemsShoot ) / 100
-
-                            end
-                        end
-
-                        if firstWasGood then
-                            local potentialSnipingSpot = area2Center + scoreData.areaCenterOffset
-                            local secondClearOrBreakable, _, secondJustClear = self:ClearOrBreakable( potentialSnipingSpot, scoreData.enemysCrouchShootPos )
-                            if secondJustClear and terminator_Extras.PosCanSeeComplex( potentialSnipingSpot, scoreData.enemysCrouchShootPos ) then
-                                score = math.huge -- perfect spot to shoot from
-
-                            elseif secondClearOrBreakable then
-                                score = 2000
-                                --debugoverlay.Text( area2Center, tostring( score ), 5, false )
-                            end
-                        end
-
-                        if not wander then
-                            -- prefer high ground
-                            if area2Center.z > scoreData.startingShootPosZ then
-                                score = score * 1.5
-
-                            -- don't go down!
-                            elseif area2Center.z < ( scoreData.startingShootPosZ + -300 ) then
-                                score = math.Clamp( score * 0.5, 0, 10000 )
-
-                            end
-                            if area2Center:DistToSqr( enemsShoot ) > scoreData.goingFurtherAwayCutoff then
-                                score = score * 0.8
-
-                            end
                         else
-                            -- dont go to spots we've already been
-                            if scoreData.self.walkedAreas[ area2:GetID() ] then
-                                score = score * 0.05
+                            score = score * 0.6
 
-                            -- prefer higher spots when wandering 
-                            elseif area2Center.z > ( scoreData.startingShootPosZ + 150 ) then
-                                score = score * 4
-
-                            elseif area2Center.z < ( scoreData.startingShootPosZ + -300 ) then
-                                score = score * 0.05
-
-                            end
                         end
-
-                        --debugoverlay.Text( area2Center, tostring( score ), 5, false )
-
-                        return score
-
                     end
-                    local posWithSightline = self:findValidNavResult( scoreData, self:GetPos(), maxDist, scoreFunction, 8 )
 
-                    local result = terminator_Extras.getNearestPosOnNav( posWithSightline )
-                    local posOnNav = result.pos
+                    local firstWasGood
 
-                    if posOnNav then
-                        self:InvalidatePath( "new path time, los" )
-                        self:SetupPathShell( posOnNav )
+                    if score >= 0.8 and not wander then
+                        local firstClearOrBreakable, _, firstJustClear = self:ClearOrBreakable( area2Center + scoreData.areaCenterOffset, enemsShoot )
 
-                        data.nextPath = CurTime() + math.Rand( 0.25, 0.5 )
-                        --debugoverlay.Cross( posOnNav, 100, 1, color_white, true )
+                        if firstJustClear then
+                            firstWasGood = true
+                            score = 1000
 
-                        if not self:primaryPathIsValid() then return end
-                        data.endToEnemyBlockedCount = 0
-                        data.nextPath = CurTime() + math.Rand( 0.5, 1 )
+                        elseif firstClearOrBreakable then
+                            score = maxDist - area2Center:Distance( enemsShoot ) / 100
 
+                        end
                     end
-                elseif data.endToEnemyBlockedCount > 4 and seeAndCanShoot then
-                    -- walked into los, but path end will take us out of los
-                    self:InvalidatePath( "break path, i can see em!" )
 
-                end
+                    if firstWasGood then
+                        local potentialSnipingSpot = area2Center + scoreData.areaCenterOffset
+                        local secondClearOrBreakable, _, secondJustClear = self:ClearOrBreakable( potentialSnipingSpot, scoreData.enemysCrouchShootPos )
+                        if secondJustClear and terminator_Extras.PosCanSeeComplex( potentialSnipingSpot, scoreData.enemysCrouchShootPos ) then
+                            score = math.huge -- perfect spot to shoot from
 
-                if not newPath and goodEnemy then
-                    data.nextPath = math.max( CurTime() + 1, data.nextPath )
+                        elseif secondClearOrBreakable then
+                            score = 2000
+                            --debugoverlay.Text( area2Center, tostring( score ), 5, false )
+                        end
+                    end
 
-                end
+                    if not wander then
+                        -- prefer high ground
+                        if area2Center.z > scoreData.startingShootPosZ then
+                            score = score * 1.5
 
-                local farFromPathEnd = self:GetPath():GetEnd():DistToSqr( self:GetPos() ) > 200^2
-                -- if bot is handling path then override shooting handler
-                local isTraversingPath = self:primaryPathIsValid() and farFromPathEnd and self.DistToEnemy > self.SupercopMaxUnequipRevolverDist
-                local pathResult = self:ControlPath2( isTraversingPath or data.wander )
+                        -- don't go down!
+                        elseif area2Center.z < ( scoreData.startingShootPosZ + -300 ) then
+                            score = math.Clamp( score * 0.5, 0, 10000 )
 
-                if pathResult == true and not data.endedPath then
-                    if self.DistToEnemy > self.SupercopMaxUnequipRevolverDist then
-                        data.nextPath = CurTime() + math.Rand( 2, 4 )
+                        end
+                        if area2Center:DistToSqr( enemsShoot ) > scoreData.goingFurtherAwayCutoff then
+                            score = score * 0.8
 
+                        end
                     else
-                        data.nextPath = CurTime() + math.Rand( 0.5, 1 )
+                        -- dont go to spots we've already been
+                        if scoreData.self.walkedAreas[ area2:GetID() ] then
+                            score = score * 0.05
 
+                        -- prefer higher spots when wandering 
+                        elseif area2Center.z > ( scoreData.startingShootPosZ + 150 ) then
+                            score = score * 4
+
+                        elseif area2Center.z < ( scoreData.startingShootPosZ + -300 ) then
+                            score = score * 0.05
+
+                        end
                     end
-                    data.endedPath = nil
+
+                    --debugoverlay.Text( area2Center, tostring( score ), 5, false )
+
+                    return score
 
                 end
-                data.endedPath = data.endedPath or pathResult == true
+                local posWithSightline = self:findValidNavResult( scoreData, self:GetPos(), maxDist, scoreFunction, 8 )
 
-                local shouldTryToFollow = seeAndCanShoot and canTryToApproach
+                local result = terminator_Extras.getNearestPosOnNav( posWithSightline )
+                local posOnNav = result.pos
 
-                -- this is the BAIL routine
-                if goodEnemy and ( shouldTryToFollow or self.OverwatchReportedEnemy ) then
-                    self.OverwatchReportedEnemy = nil
-                    local navResult = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
-                    local reachable = self:areaIsReachable( navResult.area )
-                     -- allow an escape here on wander because wander can't loop easily.
-                    if reachable and not ( enemy.InVehicle and enemy:InVehicle() ) then
-                        self:TaskComplete( "movement_maintainlos" )
-                        self:StartTask2( "movement_followenemy", nil, "enemy seems to be reachable, gonna try pathing to them." )
-                        return
+                if posOnNav then
+                    self:InvalidatePath( "new path time, los" )
+                    self:SetupPathShell( posOnNav )
 
-                    else
-                        self.NextForcedEnemy = 0
+                    data.nextPath = CurTime() + math.Rand( 0.25, 0.5 )
+                    --debugoverlay.Cross( posOnNav, 100, 1, color_white, true )
 
-                    end
-                -- we can see enemy and our path is valid, nuke our path and just open fire
-                elseif goodEnemy and seeAndCanShoot and self:primaryPathIsValid() and ( ( math.random( 1, 100 ) < 10 ) or walkingOverAndEndCantSee ) then
-                    self:InvalidatePath( "can see and shoot, open fire" )
-                    data.nextPath = CurTime() + 1
+                    if not self:primaryPathIsValid() then return end
+                    data.endToEnemyBlockedCount = 0
+                    data.nextPath = CurTime() + math.Rand( 0.5, 1 )
+
+                end
+            elseif data.endToEnemyBlockedCount > 4 and seeAndCanShoot then
+                -- walked into los, but path end will take us out of los
+                self:InvalidatePath( "break path, i can see em!" )
+
+            end
+
+            if not newPath and goodEnemy then
+                data.nextPath = math.max( CurTime() + 1, data.nextPath )
+
+            end
+
+            local farFromPathEnd = self:GetPath():GetEnd():DistToSqr( self:GetPos() ) > 200^2
+            -- if bot is handling path then override shooting handler
+            local isTraversingPath = self:primaryPathIsValid() and farFromPathEnd and self.DistToEnemy > self.SupercopMaxUnequipRevolverDist
+            local pathResult = self:ControlPath2( isTraversingPath or data.wander )
+
+            if pathResult == true and not data.endedPath then
+                if self.DistToEnemy > self.SupercopMaxUnequipRevolverDist then
+                    data.nextPath = CurTime() + math.Rand( 2, 4 )
 
                 else
-                    if goodEnemy and seeAndCanShoot then
-                        self:RunTask( "NotReallyStuck" )
+                    data.nextPath = CurTime() + math.Rand( 0.5, 1 )
 
-                    end
-                    if data.nextTauntLine < CurTime() then
-                        if seeAndCanShoot then
-                            self:Term_SpeakSentence( approachingEnemyVisible, aliveEnem )
-                            data.nextTauntLine = CurTime() + math.Rand( 7, 13 )
+                end
+                data.endedPath = nil
 
-                        else
-                            self:Term_SpeakSentence( approachingEnemyObscured, aliveEnem )
-                            data.nextTauntLine = CurTime() + math.Rand( 13, 20 )
+            end
+            data.endedPath = data.endedPath or pathResult == true
 
-                        end
+            local shouldTryToFollow = seeAndCanShoot and canTryToApproach
+
+            -- this is the BAIL routine
+            if goodEnemy and ( shouldTryToFollow or self.OverwatchReportedEnemy ) then
+                self.OverwatchReportedEnemy = nil
+                local navResult = terminator_Extras.getNearestPosOnNav( enemy:GetPos() )
+                local reachable = self:areaIsReachable( navResult.area )
+                 -- allow an escape here on wander because wander can't loop easily.
+                if reachable and not ( enemy.InVehicle and enemy:InVehicle() ) then
+                    self:TaskComplete( "movement_maintainlos" )
+                    self:StartTask2( "movement_followenemy", nil, "enemy seems to be reachable, gonna try pathing to them." )
+                    return
+
+                else
+                    self.NextForcedEnemy = 0
+
+                end
+            -- we can see enemy and our path is valid, nuke our path and just open fire
+            elseif goodEnemy and seeAndCanShoot and self:primaryPathIsValid() and ( ( math.random( 1, 100 ) < 10 ) or walkingOverAndEndCantSee ) then
+                self:InvalidatePath( "can see and shoot, open fire" )
+                data.nextPath = CurTime() + 1
+
+            else
+                if goodEnemy and seeAndCanShoot then
+                    self:RunTask( "NotReallyStuck" )
+
+                end
+                if data.nextTauntLine < CurTime() then
+                    if seeAndCanShoot then
+                        self:Term_SpeakSentence( approachingEnemyVisible, aliveEnem )
+                        data.nextTauntLine = CurTime() + math.Rand( 7, 13 )
+
+                    else
+                        self:Term_SpeakSentence( approachingEnemyObscured, aliveEnem )
+                        data.nextTauntLine = CurTime() + math.Rand( 13, 20 )
+
                     end
                 end
-            end,
-            StartControlByPlayer = function()
-            end,
-            ShouldRun = function( self, data )
-                return self.ShouldJog or supercopJog:GetBool()
-            end,
-            ShouldWalk = function( self, data )
-                return not ( self.ShouldJog or supercopJog:GetBool() )
-            end,
-        },
-    }
-end
+            end
+        end,
+        StartControlByPlayer = function()
+        end,
+        ShouldRun = function( self, data )
+            return self.ShouldJog or supercopJog:GetBool()
+        end,
+        ShouldWalk = function( self, data )
+            return not ( self.ShouldJog or supercopJog:GetBool() )
+        end,
+    },
+}
