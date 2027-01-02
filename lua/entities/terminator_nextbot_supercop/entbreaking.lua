@@ -60,7 +60,7 @@ function terminator_Extras.Supercop_HandleDoor( maker, tr )
     local isProperDoor = class == "prop_door_rotating"
     local isSlidingDoor = slidingDoors[class]
     local isBashableSlidDoor
-    if isSlidingDoor then
+    if isSlidingDoor and IsValid( doorsObj ) then
         isBashableSlidDoor = doorsObj:GetVolume() < 48880 -- magic number! 10x mass of doors on terrortrain
 
     end
